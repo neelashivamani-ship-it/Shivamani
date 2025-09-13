@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adaptive Learning Management System</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React and ReactDOM for component-based UI -->
+    <script src="https://unpkg.com/react@17/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.development.js"></script>
+    <!-- Babel for JSX transpilation in the browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        /* A simple style to ensure the body font matches the React app's design */
+        body {
+            font-family: Inter, sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+
+        // --- Helper Components ---
+
+        // Loading Spinner Component
+        const Spinner = () => (
+          <div className="flex justify-center items-center p-4">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+          </div>
+        );
+
+        // Icon Components
+        const FileTextIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg>;
+        const CheckCircleIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 text-green-500"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>;
+        const XCircleIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 text-red-500"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>;
+        const BrainCircuitIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M12 2a2.5 2.5 0 0 1 3 4.875V11a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2V6.875A2.5 2.5 0 0 1 12 2Z"/><path d="M6.168 16.11a2 2 0 0 1-1.8-1.077 2 2 0 0 1 .45-2.244l.886-.885a2 2 0 0 0 0-2.829l-.886-.885a2 2 0 0 1-.45-2.244 2 2 0 0 1 1.8-1.077A2 2 0 0 1 8 4.708v0a2 2 0 0 0 2.244-.45l.885-.886a2 2 0 0 1 2.829 0l.885.886a2 2 0 0 0 2.244.45v0a2 2 0 0 1 1.792 1.077 2 2 0 0 1-.45 2.244l-.886.885a2 2 0 0 0 0 2.829l.886.885a2 2 0 0 1 .45 2.244 2 2 0 0 1-1.8 1.077 2 2 0 0 1-1.792-.61L15 15a2 2 0 0 0-2.244.45l-.885.886a2 2 0 0 1-2.829 0l-.885-.886A2 2 0 0 0 9 15l-.61.708a2 2 0 0 1-1.792.61Z"/><path d="M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/><path d="M12 13h.01"/><path d="M19 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/><path d="M5 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/><path d="M12 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/><path d="m16.928 19.344-.002-.002a1 1 0 1 0-1.854.702"/><path d="m7.072 19.344-.002-.002a1 1 0 1 1 1.854.702"/></svg>;
+
+        // --- Main Application Component ---
+        function App() {
+            // --- State Management ---
+            const [view, setView] = useState('upload'); // 'upload', 'quiz', 'results', 'dashboard'
+            const [textContent, setTextContent] = useState('');
+            const [topicName, setTopicName] = useState('');
+            const [quiz, setQuiz] = useState([]);
+            const [userAnswers, setUserAnswers] = useState({});
+            const [quizResults, setQuizResults] = useState(null);
+            const [performanceHistory, setPerformanceHistory] = useState([]);
+            const [studyRecommendation, setStudyRecommendation] = useState('');
+            const [isLoading, setIsLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            // --- API Call Logic ---
+            const callGeminiAPI = useCallback(async (payload) => {
+                const apiKey = ""; // This will be handled by the environment
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                
+                let retries = 3;
+                while (retries > 0) {
+                    try {
+                        const response = await fetch(url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload),
+                        });
+
+                        if (!response.ok) {
+                            throw new Error(`API Error: ${response.statusText}`);
+                        }
+
+                        const result = await response.json();
+                        const candidate = result.candidates?.[0];
+
+                        if (candidate && candidate.content?.parts?.[0]?.text) {
+                            return candidate.content.parts[0].text;
+                        } else {
+                            console.error("Unexpected API response structure:", result);
+                            throw new Error('Could not parse valid content from API response.');
+                        }
+                    } catch (err) {
+                        console.error(`API call failed: ${err.message}. Retrying...`);
+                        retries--;
+                        if (retries === 0) {
+                            setError('Failed to communicate with the learning assistant. Please try again later.');
+                            setIsLoading(false);
+                            return null;
+                        }
+                        await new Promise(res => setTimeout(res, (3 - retries) * 1000)); // Exponential backoff
+                    }
+                }
+            }, []);
+
+            // --- Core Functionality ---
+            const handleGenerateQuiz = async () => {
+                if (!textContent.trim()) {
+                    setError('Please upload or paste some content first.');
+                    return;
+                }
+                setIsLoading(true);
+                setError('');
+                setQuiz([]);
+
+                const prompt = `You are an expert assessment creator. Based on the following text, generate a quiz with exactly 5 questions. The quiz must include a mix of 'multiple-choice', 'true-false', and 'short-answer' questions. Provide your response as a valid JSON array of objects only, without any surrounding text or markdown. Each object must have these properties: "type" (string: 'multiple-choice', 'true-false', or 'short-answer'), "question" (string), "options" (array of strings, only for 'multiple-choice'), and "answer" (string). For 'multiple-choice', the 'answer' must exactly match one of the 'options'. For 'true-false', the answer is "True" or "False". Here is the text:\n\n${textContent}`;
+                
+                const payload = { contents: [{ parts: [{ text: prompt }] }] };
+
+                const rawResponse = await callGeminiAPI(payload);
+                if (rawResponse) {
+                    try {
+                        // Clean the response to ensure it's valid JSON
+                        const cleanedResponse = rawResponse.replace(/```json|```/g, '').trim();
+                        const generatedQuiz = JSON.parse(cleanedResponse);
+                        if (Array.isArray(generatedQuiz) && generatedQuiz.length > 0) {
+                            setQuiz(generatedQuiz);
+                            setUserAnswers({});
+                            setQuizResults(null);
+                            setView('quiz');
+                        } else {
+                           throw new Error("Generated content is not a valid quiz array.");
+                        }
+                    } catch (e) {
+                        console.error("Failed to parse quiz JSON:", e);
+                        setError('Failed to generate a valid quiz. The topic might be too complex or too short. Please try different content.');
+                    }
+                }
+                setIsLoading(false);
+            };
+
+            const handleSubmitQuiz = async () => {
+                setIsLoading(true);
+                setError('');
+                let score = 0;
+                const detailedResults = quiz.map((q, index) => {
+                    const userAnswer = userAnswers[index] || '';
+                    const isCorrect = userAnswer.toLowerCase().trim() === q.answer.toLowerCase().trim();
+                    if (isCorrect) score++;
+                    return { ...q, userAnswer, isCorrect };
+                });
+
+                const finalResults = {
+                    score,
+                    total: quiz.length,
+                    details: detailedResults,
+                    topic: topicName || 'Untitled Topic',
+                    date: new Date().toISOString(),
+                };
+                setQuizResults(finalResults);
+
+                // Update performance history
+                setPerformanceHistory(prev => [...prev, finalResults]);
+
+                // Generate study recommendation if there are incorrect answers
+                const incorrectAnswers = detailedResults.filter(r => !r.isCorrect);
+                if (incorrectAnswers.length > 0) {
+                    const prompt = `You are a helpful study tutor. A student has taken a quiz based on the provided text and answered some questions incorrectly. Review the original text and the student's incorrect answers, then provide a concise, encouraging, and personalized study recommendation. Focus on explaining the key concepts they misunderstood in 2-3 short paragraphs. Be clear and direct.
+
+Original Text:
+---
+${textContent}
+---
+
+Incorrect Answers:
+---
+${incorrectAnswers.map(item => `Question: ${item.question}\nStudent's Answer: ${item.userAnswer}\nCorrect Answer: ${item.answer}`).join('\n\n')}
+---
+`;
+                    const payload = { contents: [{ parts: [{ text: prompt }] }] };
+                    const recommendation = await callGeminiAPI(payload);
+                    setStudyRecommendation(recommendation || 'Could not generate a study recommendation at this time.');
+                } else {
+                    setStudyRecommendation('Fantastic work! You answered all questions correctly. Keep up the great momentum!');
+                }
+
+                setView('results');
+                setIsLoading(false);
+            };
+
+            const handleAnswerChange = (index, value) => {
+                setUserAnswers(prev => ({ ...prev, [index]: value }));
+            };
+            
+            const handleFileUpload = (event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    if (file.type === "text/plain") {
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            setTextContent(e.target.result);
+                            setTopicName(file.name.replace(/\.[^/.]+$/, "")); // Use filename as topic
+                            setError('');
+                        };
+                        reader.readAsText(file);
+                    } else {
+                         setError('Unsupported file type. Please upload a .txt file.');
+                    }
+                }
+            };
+            
+            const startNewTopic = () => {
+                setTextContent('');
+                setTopicName('');
+                setQuiz([]);
+                setUserAnswers({});
+                setQuizResults(null);
+                setStudyRecommendation('');
+                setError('');
+                setView('upload');
+            };
+
+            // --- Render Methods for Different Views ---
+
+            const renderUploadView = () => (
+                <div className="w-full max-w-2xl mx-auto">
+                    <h2 className="text-2xl font-bold text-gray-800 mb-4">Start a New Study Session</h2>
+                    <p className="text-gray-600 mb-6">Upload a text file (.txt) or paste your educational content below to generate a personalized quiz.</p>
+                    
+                    <div className="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <div className="mb-4">
+                            <label htmlFor="topic-name" className="block text-sm font-medium text-gray-700 mb-1">Topic Name</label>
+                            <input 
+                                type="text" 
+                                id="topic-name"
+                                value={topicName}
+                                onChange={e => setTopicName(e.target.value)}
+                                placeholder="e.g., Chapter 1: Photosynthesis"
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                            />
+                        </div>
+                    
+                        <div className="mb-4">
+                             <label htmlFor="file-upload" className="block text-sm font-medium text-gray-700 mb-2">Upload Content</label>
+                             <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md">
+                                <div className="space-y-1 text-center">
+                                    <FileTextIcon />
+                                    <div className="flex text-sm text-gray-600">
+                                        <label htmlFor="file-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-indigo-600 hover:text-indigo-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-indigo-500">
+                                            <span>Upload a file</span>
+                                            <input id="file-upload" name="file-upload" type="file" className="sr-only" accept=".txt" onChange={handleFileUpload} />
+                                        </label>
+                                        <p className="pl-1">or drag and drop</p>
+                                    </div>
+                                    <p className="text-xs text-gray-500">TXT files up to 10MB</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="my-4 text-center text-sm text-gray-500">OR</div>
+
+                        <div>
+                            <label htmlFor="text-content" className="block text-sm font-medium text-gray-700 mb-1">Paste Content</label>
+                            <textarea
+                                id="text-content"
+                                rows="10"
+                                className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                                placeholder="Paste your study material here..."
+                                value={textContent}
+                                onChange={(e) => setTextContent(e.target.value)}
+                            ></textarea>
+                        </div>
+                        
+                        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+                        
+                        <div className="mt-6">
+                            <button
+                                onClick={handleGenerateQuiz}
+                                disabled={isLoading || !textContent.trim()}
+                                className="w-full flex justify-center items-center px-4 py-2 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:bg-indigo-300 disabled:cursor-not-allowed"
+                            >
+                                {isLoading ? <Spinner /> : 'Generate Quiz'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+            
+            const renderQuizView = () => (
+                <div className="w-full max-w-3xl mx-auto">
+                    <h2 className="text-2xl font-bold text-gray-800 mb-2">Quiz Time: {topicName}</h2>
+                    <p className="text-gray-600 mb-6">Test your knowledge. Good luck!</p>
+                    
+                    <div className="space-y-6">
+                        {quiz.map((q, index) => (
+                            <div key={index} className="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                                <p className="font-semibold text-gray-800 mb-4">{index + 1}. {q.question}</p>
+                                {q.type === 'multiple-choice' && (
+                                    <div className="space-y-2">
+                                        {q.options.map((option, i) => (
+                                            <label key={i} className="flex items-center p-2 rounded-md hover:bg-indigo-50 cursor-pointer">
+                                                <input
+                                                    type="radio"
+                                                    name={`question-${index}`}
+                                                    value={option}
+                                                    checked={userAnswers[index] === option}
+                                                    onChange={(e) => handleAnswerChange(index, e.target.value)}
+                                                    className="h-4 w-4 text-indigo-600 border-gray-300 focus:ring-indigo-500"
+                                                />
+                                                <span className="ml-3 text-gray-700">{option}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                                {q.type === 'true-false' && (
+                                   <div className="flex space-x-4">
+                                        <label className="flex items-center p-2 rounded-md hover:bg-indigo-50 cursor-pointer">
+                                            <input type="radio" name={`question-${index}`} value="True" checked={userAnswers[index] === "True"} onChange={(e) => handleAnswerChange(index, e.target.value)} className="h-4 w-4 text-indigo-600 border-gray-300 focus:ring-indigo-500"/>
+                                            <span className="ml-2 text-gray-700">True</span>
+                                        </label>
+                                        <label className="flex items-center p-2 rounded-md hover:bg-indigo-50 cursor-pointer">
+                                            <input type="radio" name={`question-${index}`} value="False" checked={userAnswers[index] === "False"} onChange={(e) => handleAnswerChange(index, e.target.value)} className="h-4 w-4 text-indigo-600 border-gray-300 focus:ring-indigo-500"/>
+                                            <span className="ml-2 text-gray-700">False</span>
+                                        </label>
+                                    </div>
+                                )}
+                                 {q.type === 'short-answer' && (
+                                    <input
+                                        type="text"
+                                        value={userAnswers[index] || ''}
+                                        onChange={(e) => handleAnswerChange(index, e.target.value)}
+                                        className="mt-2 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                                        placeholder="Your answer..."
+                                    />
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                     <div className="mt-8">
+                        <button
+                            onClick={handleSubmitQuiz}
+                            disabled={isLoading || Object.keys(userAnswers).length < quiz.length}
+                            className="w-full flex justify-center items-center px-4 py-2 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-green-300 disabled:cursor-not-allowed"
+                        >
+                            {isLoading ? <Spinner /> : 'Submit Quiz'}
+                        </button>
+                    </div>
+                </div>
+            );
+            
+            const renderResultsView = () => {
+                if (!quizResults) return null;
+
+                const scorePercentage = Math.round((quizResults.score / quizResults.total) * 100);
+                const scoreColor = scorePercentage >= 80 ? 'text-green-600' : scorePercentage >= 50 ? 'text-yellow-600' : 'text-red-600';
+
+                return (
+                    <div className="w-full max-w-4xl mx-auto space-y-8">
+                        <div>
+                            <h2 className="text-3xl font-bold text-gray-800 mb-2">Quiz Results: {quizResults.topic}</h2>
+                            <div className="flex items-center space-x-4 bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                                <div className={`text-5xl font-bold ${scoreColor}`}>{scorePercentage}%</div>
+                                <div>
+                                    <p className="text-xl font-semibold text-gray-700">You scored {quizResults.score} out of {quizResults.total}</p>
+                                    <p className="text-gray-500">A great effort! Here's your detailed breakdown.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                            <h3 className="text-xl font-bold text-gray-800 mb-4">Personalized Study Plan</h3>
+                            {isLoading ? <Spinner /> : 
+                                <div className="prose prose-indigo max-w-none text-gray-700">
+                                    {studyRecommendation.split('\n').map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+                                </div>
+                            }
+                        </div>
+
+                        <div className="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                             <h3 className="text-xl font-bold text-gray-800 mb-4">Review Your Answers</h3>
+                             <div className="space-y-4">
+                                {quizResults.details.map((item, index) => (
+                                    <div key={index} className={`p-4 rounded-lg ${item.isCorrect ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'} border`}>
+                                        <p className="font-semibold text-gray-800">{index + 1}. {item.question}</p>
+                                        <div className="flex items-center mt-2 text-sm">
+                                            {item.isCorrect ? <CheckCircleIcon /> : <XCircleIcon />}
+                                            <p className="ml-2">Your answer: <span className="font-medium">{item.userAnswer || 'No answer'}</span></p>
+                                        </div>
+                                        {!item.isCorrect && (
+                                            <div className="flex items-center mt-1 text-sm text-gray-700">
+                                                <CheckCircleIcon />
+                                                <p className="ml-2">Correct answer: <span className="font-medium text-green-700">{item.answer}</span></p>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                         <div className="flex flex-col sm:flex-row gap-4 mt-6">
+                            <button onClick={startNewTopic} className="flex-1 px-4 py-2 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                                Study Another Topic
+                            </button>
+                            <button onClick={() => setView('dashboard')} className="flex-1 px-4 py-2 border border-gray-300 text-base font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                                View Dashboard
+                            </button>
+                        </div>
+                    </div>
+                );
+            };
+            
+            const renderDashboardView = () => (
+                <div className="w-full max-w-4xl mx-auto">
+                    <h2 className="text-3xl font-bold text-gray-800 mb-6">Performance Dashboard</h2>
+                    {performanceHistory.length === 0 ? (
+                        <div className="text-center bg-white p-8 rounded-lg shadow-md border border-gray-200">
+                            <p className="text-gray-600">You haven't completed any quizzes yet.</p>
+                            <button onClick={startNewTopic} className="mt-4 px-4 py-2 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700">Start Studying</button>
+                        </div>
+                    ) : (
+                        <div className="space-y-8">
+                             {/* Progress Chart */}
+                            <div className="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                                <h3 className="text-xl font-bold text-gray-800 mb-4">Progress Over Time</h3>
+                                <div className="h-64 w-full bg-gray-50 rounded-md p-4 flex items-end justify-around gap-2">
+                                     {performanceHistory.map((item, index) => {
+                                        const percentage = Math.round((item.score / item.total) * 100);
+                                        return (
+                                            <div key={index} className="flex-1 flex flex-col items-center group">
+                                                <div className="text-sm font-bold text-white bg-indigo-500 px-2 py-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity mb-1">{percentage}%</div>
+                                                <div 
+                                                    className="w-full bg-indigo-400 hover:bg-indigo-600 rounded-t-md"
+                                                    style={{ height: `${percentage}%` }}
+                                                ></div>
+                                                <div className="text-xs text-gray-500 mt-2 text-center truncate w-full">{item.topic}</div>
+                                            </div>
+                                        );
+                                     })}
+                                </div>
+                            </div>
+
+                            {/* Quiz History */}
+                            <div className="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                                <h3 className="text-xl font-bold text-gray-800 mb-4">Quiz History</h3>
+                                <div className="overflow-x-auto">
+                                    <table className="min-w-full divide-y divide-gray-200">
+                                        <thead className="bg-gray-50">
+                                            <tr>
+                                                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Topic</th>
+                                                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Score</th>
+                                                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Percentage</th>
+                                                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="bg-white divide-y divide-gray-200">
+                                            {performanceHistory.slice().reverse().map((item, index) => {
+                                                const percentage = Math.round((item.score / item.total) * 100);
+                                                const scoreColor = percentage >= 80 ? 'bg-green-100 text-green-800' : percentage >= 50 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800';
+                                                return (
+                                                    <tr key={index}>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{item.topic}</td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{item.score}/{item.total}</td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${scoreColor}`}>{percentage}%</span>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(item.date).toLocaleDateString()}</td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+            
+            const renderContent = () => {
+                switch (view) {
+                    case 'quiz':
+                        return renderQuizView();
+                    case 'results':
+                        return renderResultsView();
+                    case 'dashboard':
+                        return renderDashboardView();
+                    case 'upload':
+                    default:
+                        return renderUploadView();
+                }
+            };
+
+            return (
+                <div className="bg-gray-50 min-h-screen font-sans text-gray-900">
+                    <header className="bg-white shadow-sm">
+                        <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="flex justify-between items-center h-16">
+                                <div className="flex items-center space-x-2">
+                                   <BrainCircuitIcon />
+                                   <span className="text-xl font-bold text-indigo-600">Adaptive Learner</span>
+                                </div>
+                                <div className="flex space-x-4">
+                                     <button 
+                                        onClick={startNewTopic}
+                                        className={`px-3 py-2 rounded-md text-sm font-medium ${view === 'upload' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:bg-gray-100'}`}
+                                    >
+                                        Study
+                                    </button>
+                                     <button 
+                                        onClick={() => setView('dashboard')}
+                                        className={`px-3 py-2 rounded-md text-sm font-medium ${view === 'dashboard' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:bg-gray-100'}`}
+                                    >
+                                        Dashboard
+                                    </button>
+                                </div>
+                            </div>
+                        </nav>
+                    </header>
+                    <main className="py-10">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            {renderContent()}
+                        </div>
+                    </main>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
